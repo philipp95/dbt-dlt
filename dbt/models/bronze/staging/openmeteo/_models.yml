@@ -1,0 +1,273 @@
+version: 2
+
+models:
+  - name: stg_openmeteo__locations
+    description: Places from the geocoding API with typed columns and business names.
+    config:
+      meta:
+        owner: data-platform
+        medallion: bronze
+    columns:
+      - name: location_id
+        description: "{{ doc('location_id') }}"
+        data_tests:
+          - unique
+          - not_null
+      - name: location_name
+        description: "{{ doc('location_name') }}"
+      - name: country_code
+        description: "{{ doc('country_code') }}"
+      - name: country_name
+        description: "{{ doc('country_name') }}"
+      - name: region_name
+        description: "{{ doc('region_name') }}"
+      - name: district_name
+        description: "{{ doc('district_name') }}"
+      - name: latitude
+        description: "{{ doc('latitude') }}"
+      - name: longitude
+        description: "{{ doc('longitude') }}"
+      - name: elevation_m
+        description: "{{ doc('elevation_m') }}"
+      - name: timezone_name
+        description: "{{ doc('timezone_name') }}"
+      - name: population
+        description: "{{ doc('population') }}"
+      - name: feature_code
+        description: "{{ doc('feature_code') }}"
+      - name: extracted_at
+        description: "{{ doc('extracted_at') }}"
+
+  - name: stg_openmeteo__weather_daily
+    description: Observed daily weather per place and local day, renamed with units in the column names.
+    config:
+      meta:
+        owner: data-platform
+        medallion: bronze
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [location_id, observation_date]
+    columns:
+      - name: location_id
+        description: "{{ doc('location_id') }}"
+        data_tests:
+          - not_null
+      - name: observation_date
+        description: "{{ doc('observation_date') }}"
+        data_tests:
+          - not_null
+      - name: weather_code
+        description: "{{ doc('weather_code') }}"
+      - name: temperature_max_c
+        description: "{{ doc('temperature_max_c') }}"
+      - name: temperature_min_c
+        description: "{{ doc('temperature_min_c') }}"
+      - name: temperature_mean_c
+        description: "{{ doc('temperature_mean_c') }}"
+      - name: apparent_temperature_max_c
+        description: "{{ doc('apparent_temperature_max_c') }}"
+      - name: apparent_temperature_min_c
+        description: "{{ doc('apparent_temperature_min_c') }}"
+      - name: sunrise_local_at
+        description: "{{ doc('sunrise_local_at') }}"
+      - name: sunset_local_at
+        description: "{{ doc('sunset_local_at') }}"
+      - name: daylight_duration_s
+        description: "{{ doc('daylight_duration_s') }}"
+      - name: sunshine_duration_s
+        description: "{{ doc('sunshine_duration_s') }}"
+      - name: precipitation_mm
+        description: "{{ doc('precipitation_mm_day') }}"
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+      - name: rain_mm
+        description: "{{ doc('rain_mm') }}"
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+      - name: snowfall_cm
+        description: "{{ doc('snowfall_cm') }}"
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+      - name: precipitation_hours
+        description: "{{ doc('precipitation_hours') }}"
+      - name: wind_speed_max_kmh
+        description: "{{ doc('wind_speed_max_kmh') }}"
+      - name: wind_gusts_max_kmh
+        description: "{{ doc('wind_gusts_max_kmh') }}"
+      - name: wind_direction_dominant_deg
+        description: "{{ doc('wind_direction_dominant_deg') }}"
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 360
+      - name: extracted_at
+        description: "{{ doc('extracted_at') }}"
+
+  - name: stg_openmeteo__weather_hourly
+    description: Observed hourly weather per place and UTC hour, renamed with units in the column names.
+    config:
+      meta:
+        owner: data-platform
+        medallion: bronze
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [location_id, observed_at]
+    columns:
+      - name: location_id
+        description: "{{ doc('location_id') }}"
+        data_tests:
+          - not_null
+      - name: observed_at
+        description: "{{ doc('observed_at') }}"
+        data_tests:
+          - not_null
+      - name: weather_code
+        description: "{{ doc('weather_code') }}"
+      - name: temperature_c
+        description: "{{ doc('temperature_c') }}"
+      - name: apparent_temperature_c
+        description: "{{ doc('apparent_temperature_c') }}"
+      - name: relative_humidity_pct
+        description: "{{ doc('relative_humidity_pct') }}"
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 100
+      - name: precipitation_mm
+        description: "{{ doc('precipitation_mm_hour') }}"
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+      - name: pressure_msl_hpa
+        description: "{{ doc('pressure_msl_hpa') }}"
+      - name: cloud_cover_pct
+        description: "{{ doc('cloud_cover_pct') }}"
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 100
+      - name: wind_speed_kmh
+        description: "{{ doc('wind_speed_kmh') }}"
+      - name: wind_gusts_kmh
+        description: "{{ doc('wind_gusts_kmh') }}"
+      - name: wind_direction_deg
+        description: "{{ doc('wind_direction_deg') }}"
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 360
+      - name: extracted_at
+        description: "{{ doc('extracted_at') }}"
+
+  - name: stg_openmeteo__air_quality_hourly
+    description: Hourly air quality per place and UTC hour, renamed with units in the column names.
+    config:
+      meta:
+        owner: data-platform
+        medallion: bronze
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [location_id, observed_at]
+    columns:
+      - name: location_id
+        description: "{{ doc('location_id') }}"
+        data_tests:
+          - not_null
+      - name: observed_at
+        description: "{{ doc('observed_at') }}"
+        data_tests:
+          - not_null
+      - name: pm10_ugm3
+        description: "{{ doc('pm10_ugm3') }}"
+      - name: pm2_5_ugm3
+        description: "{{ doc('pm2_5_ugm3') }}"
+      - name: carbon_monoxide_ugm3
+        description: "{{ doc('carbon_monoxide_ugm3') }}"
+      - name: nitrogen_dioxide_ugm3
+        description: "{{ doc('nitrogen_dioxide_ugm3') }}"
+      - name: sulphur_dioxide_ugm3
+        description: "{{ doc('sulphur_dioxide_ugm3') }}"
+      - name: ozone_ugm3
+        description: "{{ doc('ozone_ugm3') }}"
+      - name: european_aqi
+        description: "{{ doc('european_aqi') }}"
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+      - name: extracted_at
+        description: "{{ doc('extracted_at') }}"
+
+  - name: stg_openmeteo__weather_forecast_daily
+    description: Daily forecasts per place, issue day and target day, renamed with units in the column names.
+    config:
+      meta:
+        owner: data-platform
+        medallion: bronze
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [location_id, forecast_date, target_date]
+    columns:
+      - name: location_id
+        description: "{{ doc('location_id') }}"
+        data_tests:
+          - not_null
+      - name: forecast_date
+        description: "{{ doc('forecast_date') }}"
+        data_tests:
+          - not_null
+      - name: target_date
+        description: "{{ doc('target_date') }}"
+        data_tests:
+          - not_null
+      - name: weather_code
+        description: Forecast WMO weather interpretation code for the target day.
+      - name: temperature_max_c
+        description: Forecast highest air temperature of the target day, in degrees Celsius.
+      - name: temperature_min_c
+        description: Forecast lowest air temperature of the target day, in degrees Celsius.
+      - name: precipitation_mm
+        description: Forecast total precipitation of the target day, in millimetres.
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+      - name: precipitation_probability_max_pct
+        description: Forecast highest probability of precipitation on the target day, in percent.
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 100
+      - name: wind_speed_max_kmh
+        description: Forecast highest wind speed of the target day, in kilometres per hour.
+      - name: wind_gusts_max_kmh
+        description: Forecast highest wind gust of the target day, in kilometres per hour.
+      - name: wind_direction_dominant_deg
+        description: Forecast dominant wind direction of the target day, in degrees (0 to 360, 0 is north).
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 360
+      - name: sunshine_duration_s
+        description: Forecast time with direct sunshine on the target day, in seconds.
+      - name: uv_index_max
+        description: Forecast highest UV index of the target day.
+      - name: extracted_at
+        description: "{{ doc('extracted_at') }}"

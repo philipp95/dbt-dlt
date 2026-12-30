@@ -1,0 +1,60 @@
+version: 2
+
+models:
+  - name: int_weather_forecasts_joined_to_actuals
+    description: Each daily forecast joined to the observed weather of its target day, with forecast errors.
+    config:
+      meta:
+        owner: data-platform
+        medallion: silver
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [location_id, forecast_date, target_date]
+    columns:
+      - name: location_id
+        description: "{{ doc('location_id') }}"
+      - name: forecast_date
+        description: "{{ doc('forecast_date') }}"
+      - name: target_date
+        description: "{{ doc('target_date') }}"
+      - name: forecast_weather_code
+        description: "{{ doc('forecast_weather_code') }}"
+      - name: forecast_temperature_max_c
+        description: "{{ doc('forecast_temperature_max_c') }}"
+      - name: forecast_temperature_min_c
+        description: "{{ doc('forecast_temperature_min_c') }}"
+      - name: forecast_precipitation_mm
+        description: "{{ doc('forecast_precipitation_mm') }}"
+      - name: forecast_precipitation_probability_pct
+        description: "{{ doc('forecast_precipitation_probability_pct') }}"
+      - name: forecast_wind_speed_max_kmh
+        description: "{{ doc('forecast_wind_speed_max_kmh') }}"
+      - name: forecast_wind_gusts_max_kmh
+        description: "{{ doc('forecast_wind_gusts_max_kmh') }}"
+      - name: forecast_sunshine_duration_s
+        description: "{{ doc('forecast_sunshine_duration_s') }}"
+      - name: forecast_uv_index_max
+        description: "{{ doc('forecast_uv_index_max') }}"
+      - name: actual_temperature_max_c
+        description: "{{ doc('actual_temperature_max_c') }}"
+      - name: actual_temperature_min_c
+        description: "{{ doc('actual_temperature_min_c') }}"
+      - name: actual_precipitation_mm
+        description: "{{ doc('actual_precipitation_mm') }}"
+      - name: actual_wind_speed_max_kmh
+        description: "{{ doc('actual_wind_speed_max_kmh') }}"
+      - name: extracted_at
+        description: "{{ doc('extracted_at') }}"
+      - name: lead_days
+        description: "{{ doc('lead_days') }}"
+      - name: temperature_max_error_c
+        description: "{{ doc('temperature_max_error_c') }}"
+      - name: temperature_min_error_c
+        description: "{{ doc('temperature_min_error_c') }}"
+      - name: precipitation_error_mm
+        description: "{{ doc('precipitation_error_mm') }}"
+      - name: wind_speed_max_error_kmh
+        description: "{{ doc('wind_speed_max_error_kmh') }}"
+      - name: is_verified
+        description: "{{ doc('is_verified') }}"

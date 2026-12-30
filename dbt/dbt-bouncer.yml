@@ -1,0 +1,106 @@
+# Convention checks for the dbt project.
+#
+# They read target/manifest.json only, so they need no warehouse and hold for
+# every target. Run them after a parse:
+#
+#   dbt-dlt dbt parse
+#   cd dbt && dbt-bouncer --config-file dbt-bouncer.yml
+#
+# Every check fails the build. A rule that should not apply to a model belongs
+# here as a narrower `include` or an `exclude`, with the reason next to it.
+
+dbt_artifacts_dir: target
+
+manifest_checks:
+  # --- Naming: a model's name says which layer it belongs to -------------------
+  - name: check_model_names
+    description: Staging models are named stg_<system>__<entity>.
+    include: ^models/bronze/staging
+    model_name_pattern: ^stg_[a-z0-9]+__[a-z0-9_]+$
+  - name: check_model_names
+    description: Intermediate models are named int_<subject>_<action>.
+    include: ^models/silver/intermediate
+    model_name_pattern: ^int_[a-z0-9_]+$
+  - name: check_model_names
+    description: ADS models are named ads_<entity>.
+    include: ^models/silver/ads
+    model_name_pattern: ^ads_[a-z0-9_]+$
+  - name: check_model_names
+    description: Gold marts are named dim_<entity> or fact_<process>.
+    include: ^models/gold/marts
+    model_name_pattern: ^(dim|fact)_[a-z0-9_]+$
+  - name: check_model_directories
+    description: Models live in one of the three medallion folders.
+    include: models
+    permitted_sub_directories: [bronze, silver, gold]
+  - name: check_model_directories
+    include: models/bronze
+    permitted_sub_directories: [staging]
+  - name: check_model_directories
+    include: models/silver
+    permitted_sub_directories: [intermediate, ads]
+  - name: check_model_directories
+    include: models/gold
+    permitted_sub_directories: [marts]
+
+  # --- Layer boundaries: data flows one way -----------------------------------
+  - name: check_lineage_source_cannot_be_used
+    description: Only staging reads a source.
+    include: ^models/(silver|gold)
+  - name: check_lineage_seed_cannot_be_used
+    description: Only staging reads a seed.
+    include: ^models/(silver|gold)
+  - name: check_model_depends_on_multiple_sources
+    description: A staging model reads exactly one source table.
+    include: ^models/bronze/staging
+  - name: check_source_used_by_only_one_model
+    description: One staging model per source table.
+  - name: check_source_not_orphaned
+    description: Every declared source table is used.
+  - name: check_lineage_permitted_upstream_models
+    description: Intermediate models read staging or other intermediate models.
+    include: ^models/silver/intermediate
+    upstream_path_pattern: ^models/(bronze/staging|silver/intermediate)/
+  - name: check_lineage_permitted_upstream_models
+    description: ADS models read staging, intermediate or other ADS models.
+    include: ^models/silver/ads
+    upstream_path_pattern: ^models/(bronze/staging|silver/intermediate|silver/ads)/
+  - name: check_lineage_permitted_upstream_models
+    description: Gold reads ADS, and a fact reads the dimensions it resolves its keys against.
+    include: ^models/gold
+    upstream_path_pattern: ^models/(silver/ads|gold/marts)/
+
+  # --- Documentation and ownership ---------------------------------------------
+  - name: check_model_description_populated
+  - name: check_model_column_description_populated
+  - name: check_source_description_populated
+  - name: check_exposure_description_populated
+  - name: check_model_documented_in_same_directory
+  - name: check_model_has_meta_keys
+    description: Every model names its owner and its medallion layer.
+    keys:
+      - owner
+      - medallion
+  - name: check_model_has_meta_keys
+    description: ADS and gold models state their grain.
+    include: ^models/(silver/ads|gold)
+    keys:
+      - grain
+  - name: check_source_has_meta_keys
+    keys:
+      - owner
+  - name: check_exposure_has_owner
+
+  # --- Tests and contracts -------------------------------------------------------
+  - name: check_model_has_unique_test
+    description: Every model has a tested key.
+  - name: check_source_has_tests
+  - name: check_source_freshness_populated
+  - name: check_model_incremental_has_unique_key
+  - name: check_model_has_contracts_enforced
+    description: Gold is the published interface, so its schema is contracted.
+    include: ^models/gold
+  - name: check_model_columns_have_types
+    include: ^models/gold
+  - name: check_exposure_based_on_view
+    description: Consumers read tables, never views.

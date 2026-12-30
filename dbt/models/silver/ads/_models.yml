@@ -1,0 +1,365 @@
+version: 2
+
+models:
+  - name: ads_location
+    description: Current attributes of every place, with a flag for places that are no longer configured.
+    config:
+      meta:
+        owner: data-platform
+        medallion: silver
+        grain: one row per place.
+    columns:
+      - name: location_id
+        description: GeoNames id of the place; the key of this table.
+        data_tests:
+          - unique
+          - not_null
+      - name: location_name
+        description: "{{ doc('location_name') }}"
+      - name: country_code
+        description: "{{ doc('country_code') }}"
+      - name: country_name
+        description: "{{ doc('country_name') }}"
+      - name: region_name
+        description: "{{ doc('region_name') }}"
+      - name: district_name
+        description: "{{ doc('district_name') }}"
+      - name: latitude
+        description: "{{ doc('latitude') }}"
+      - name: longitude
+        description: "{{ doc('longitude') }}"
+      - name: elevation_m
+        description: "{{ doc('elevation_m') }}"
+      - name: timezone_name
+        description: "{{ doc('timezone_name') }}"
+      - name: population
+        description: "{{ doc('population') }}"
+      - name: feature_code
+        description: "{{ doc('feature_code') }}"
+      - name: extracted_at
+        description: UTC time of the dlt load that last refreshed the place.
+      - name: is_active
+        description: True when the place was part of the latest location load; false for places no longer configured.
+      - name: dbt_invocation_id
+        description: "{{ doc('dbt_invocation_id') }}"
+
+  - name: ads_weather_code
+    description: WMO weather interpretation codes with description, group and precipitation flag.
+    config:
+      meta:
+        owner: data-platform
+        medallion: silver
+        grain: one row per WMO weather code.
+    columns:
+      - name: weather_code
+        description: WMO weather interpretation code; the key of this table.
+        data_tests:
+          - unique
+          - not_null
+      - name: weather_description
+        description: "{{ doc('weather_description') }}"
+      - name: weather_group
+        description: "{{ doc('weather_group') }}"
+      - name: is_precipitation
+        description: "{{ doc('is_precipitation') }}"
+      - name: dbt_invocation_id
+        description: "{{ doc('dbt_invocation_id') }}"
+
+  - name: ads_weather_daily
+    description: >
+      Observed weather per place and local day, with derived temperature range, heating degree days and flags.
+    config:
+      meta:
+        owner: data-platform
+        medallion: silver
+        grain: one row per place and local calendar day.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [location_id, observation_date]
+      - dbt_utils.equal_rowcount:
+          arguments:
+            compare_model: ref('stg_openmeteo__weather_daily')
+    columns:
+      - name: location_id
+        description: "{{ doc('location_id') }}"
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('ads_location')
+                field: location_id
+      - name: observation_date
+        description: "{{ doc('observation_date') }}"
+        data_tests:
+          - not_null
+      - name: weather_code
+        description: "{{ doc('weather_code') }}"
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('ads_weather_code')
+                field: weather_code
+              # A code missing from the reference data must not stop the load: the fact
+              # row lands on the unknown member (-2) and this test reports it.
+              config:
+                severity: warn
+      - name: temperature_max_c
+        description: "{{ doc('temperature_max_c') }}"
+        data_tests:
+          - equal_control_total:
+              arguments:
+                compare_model: ref('stg_openmeteo__weather_daily')
+      - name: temperature_min_c
+        description: "{{ doc('temperature_min_c') }}"
+      - name: temperature_mean_c
+        description: "{{ doc('temperature_mean_c') }}"
+      - name: apparent_temperature_max_c
+        description: "{{ doc('apparent_temperature_max_c') }}"
+      - name: apparent_temperature_min_c
+        description: "{{ doc('apparent_temperature_min_c') }}"
+      - name: sunrise_local_at
+        description: "{{ doc('sunrise_local_at') }}"
+      - name: sunset_local_at
+        description: "{{ doc('sunset_local_at') }}"
+      - name: daylight_duration_s
+        description: "{{ doc('daylight_duration_s') }}"
+      - name: sunshine_duration_s
+        description: "{{ doc('sunshine_duration_s') }}"
+      - name: precipitation_mm
+        description: "{{ doc('precipitation_mm_day') }}"
+      - name: rain_mm
+        description: "{{ doc('rain_mm') }}"
+      - name: snowfall_cm
+        description: "{{ doc('snowfall_cm') }}"
+      - name: precipitation_hours
+        description: "{{ doc('precipitation_hours') }}"
+      - name: wind_speed_max_kmh
+        description: "{{ doc('wind_speed_max_kmh') }}"
+      - name: wind_gusts_max_kmh
+        description: "{{ doc('wind_gusts_max_kmh') }}"
+      - name: wind_direction_dominant_deg
+        description: "{{ doc('wind_direction_dominant_deg') }}"
+      - name: extracted_at
+        description: "{{ doc('extracted_at') }}"
+      - name: temperature_range_c
+        description: "{{ doc('temperature_range_c') }}"
+      - name: heating_degree_days
+        description: "{{ doc('heating_degree_days') }}"
+      - name: is_wet_day
+        description: "{{ doc('is_wet_day') }}"
+      - name: is_frost_day
+        description: "{{ doc('is_frost_day') }}"
+      - name: dbt_invocation_id
+        description: "{{ doc('dbt_invocation_id') }}"
+
+  - name: ads_weather_hourly
+    description: Observed weather per place and UTC hour.
+    config:
+      meta:
+        owner: data-platform
+        medallion: silver
+        grain: one row per place and UTC hour.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [location_id, observed_at]
+      - dbt_utils.equal_rowcount:
+          arguments:
+            compare_model: ref('stg_openmeteo__weather_hourly')
+    columns:
+      - name: location_id
+        description: "{{ doc('location_id') }}"
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('ads_location')
+                field: location_id
+      - name: observed_at
+        description: "{{ doc('observed_at') }}"
+        data_tests:
+          - not_null
+      - name: weather_code
+        description: "{{ doc('weather_code') }}"
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('ads_weather_code')
+                field: weather_code
+              # A code missing from the reference data must not stop the load: the fact
+              # row lands on the unknown member (-2) and this test reports it.
+              config:
+                severity: warn
+      - name: temperature_c
+        description: "{{ doc('temperature_c') }}"
+        data_tests:
+          - equal_control_total:
+              arguments:
+                compare_model: ref('stg_openmeteo__weather_hourly')
+      - name: apparent_temperature_c
+        description: "{{ doc('apparent_temperature_c') }}"
+      - name: relative_humidity_pct
+        description: "{{ doc('relative_humidity_pct') }}"
+      - name: precipitation_mm
+        description: "{{ doc('precipitation_mm_hour') }}"
+      - name: pressure_msl_hpa
+        description: "{{ doc('pressure_msl_hpa') }}"
+      - name: cloud_cover_pct
+        description: "{{ doc('cloud_cover_pct') }}"
+      - name: wind_speed_kmh
+        description: "{{ doc('wind_speed_kmh') }}"
+      - name: wind_gusts_kmh
+        description: "{{ doc('wind_gusts_kmh') }}"
+      - name: wind_direction_deg
+        description: "{{ doc('wind_direction_deg') }}"
+      - name: extracted_at
+        description: "{{ doc('extracted_at') }}"
+      - name: observation_date
+        description: "{{ doc('observation_date_utc') }}"
+      - name: observation_hour
+        description: "{{ doc('observation_hour') }}"
+      - name: dbt_invocation_id
+        description: "{{ doc('dbt_invocation_id') }}"
+
+  - name: ads_air_quality_hourly
+    description: Air quality per place and UTC hour.
+    config:
+      meta:
+        owner: data-platform
+        medallion: silver
+        grain: one row per place and UTC hour.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [location_id, observed_at]
+      - dbt_utils.equal_rowcount:
+          arguments:
+            compare_model: ref('stg_openmeteo__air_quality_hourly')
+    columns:
+      - name: location_id
+        description: "{{ doc('location_id') }}"
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('ads_location')
+                field: location_id
+      - name: observed_at
+        description: "{{ doc('observed_at') }}"
+        data_tests:
+          - not_null
+      - name: pm10_ugm3
+        description: "{{ doc('pm10_ugm3') }}"
+        data_tests:
+          - equal_control_total:
+              arguments:
+                compare_model: ref('stg_openmeteo__air_quality_hourly')
+      - name: pm2_5_ugm3
+        description: "{{ doc('pm2_5_ugm3') }}"
+      - name: carbon_monoxide_ugm3
+        description: "{{ doc('carbon_monoxide_ugm3') }}"
+      - name: nitrogen_dioxide_ugm3
+        description: "{{ doc('nitrogen_dioxide_ugm3') }}"
+      - name: sulphur_dioxide_ugm3
+        description: "{{ doc('sulphur_dioxide_ugm3') }}"
+      - name: ozone_ugm3
+        description: "{{ doc('ozone_ugm3') }}"
+      - name: european_aqi
+        description: "{{ doc('european_aqi') }}"
+      - name: extracted_at
+        description: "{{ doc('extracted_at') }}"
+      - name: observation_date
+        description: "{{ doc('observation_date_utc') }}"
+      - name: observation_hour
+        description: "{{ doc('observation_hour') }}"
+      - name: dbt_invocation_id
+        description: "{{ doc('dbt_invocation_id') }}"
+
+  - name: ads_weather_forecast_daily
+    description: Daily forecasts compared with the observed weather of their target day.
+    config:
+      meta:
+        owner: data-platform
+        medallion: silver
+        grain: one row per place, forecast issue day and target day.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [location_id, forecast_date, target_date]
+      - dbt_utils.equal_rowcount:
+          arguments:
+            compare_model: ref('stg_openmeteo__weather_forecast_daily')
+    columns:
+      - name: location_id
+        description: "{{ doc('location_id') }}"
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('ads_location')
+                field: location_id
+      - name: forecast_date
+        description: "{{ doc('forecast_date') }}"
+        data_tests:
+          - not_null
+      - name: target_date
+        description: "{{ doc('target_date') }}"
+        data_tests:
+          - not_null
+      - name: lead_days
+        description: "{{ doc('lead_days') }}"
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 15
+      - name: forecast_weather_code
+        description: "{{ doc('forecast_weather_code') }}"
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('ads_weather_code')
+                field: weather_code
+              # A code missing from the reference data must not stop the load: the fact
+              # row lands on the unknown member (-2) and this test reports it.
+              config:
+                severity: warn
+      - name: forecast_temperature_max_c
+        description: "{{ doc('forecast_temperature_max_c') }}"
+      - name: forecast_temperature_min_c
+        description: "{{ doc('forecast_temperature_min_c') }}"
+      - name: forecast_precipitation_mm
+        description: "{{ doc('forecast_precipitation_mm') }}"
+      - name: forecast_precipitation_probability_pct
+        description: "{{ doc('forecast_precipitation_probability_pct') }}"
+      - name: forecast_wind_speed_max_kmh
+        description: "{{ doc('forecast_wind_speed_max_kmh') }}"
+      - name: forecast_wind_gusts_max_kmh
+        description: "{{ doc('forecast_wind_gusts_max_kmh') }}"
+      - name: forecast_sunshine_duration_s
+        description: "{{ doc('forecast_sunshine_duration_s') }}"
+      - name: forecast_uv_index_max
+        description: "{{ doc('forecast_uv_index_max') }}"
+      - name: actual_temperature_max_c
+        description: "{{ doc('actual_temperature_max_c') }}"
+      - name: actual_temperature_min_c
+        description: "{{ doc('actual_temperature_min_c') }}"
+      - name: actual_precipitation_mm
+        description: "{{ doc('actual_precipitation_mm') }}"
+      - name: actual_wind_speed_max_kmh
+        description: "{{ doc('actual_wind_speed_max_kmh') }}"
+      - name: temperature_max_error_c
+        description: "{{ doc('temperature_max_error_c') }}"
+      - name: temperature_min_error_c
+        description: "{{ doc('temperature_min_error_c') }}"
+      - name: precipitation_error_mm
+        description: "{{ doc('precipitation_error_mm') }}"
+      - name: wind_speed_max_error_kmh
+        description: "{{ doc('wind_speed_max_error_kmh') }}"
+      - name: is_verified
+        description: "{{ doc('is_verified') }}"
+      - name: extracted_at
+        description: "{{ doc('extracted_at') }}"
+      - name: dbt_invocation_id
+        description: "{{ doc('dbt_invocation_id') }}"

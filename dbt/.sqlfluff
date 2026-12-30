@@ -1,0 +1,37 @@
+[sqlfluff]
+dialect = duckdb
+# The dbt templater compiles through dbt itself, so refs, sources and macros
+# resolve exactly as in a real run. Run sqlfluff from this folder.
+templater = dbt
+max_line_length = 120
+# The gold models repeat long column lists by design; give the parser room.
+large_file_skip_byte_limit = 0
+
+[sqlfluff:templater:dbt]
+project_dir = .
+profiles_dir = .
+target = duckdb
+
+[sqlfluff:indentation]
+tab_space_size = 4
+
+[sqlfluff:rules:capitalisation.keywords]
+capitalisation_policy = lower
+
+[sqlfluff:rules:capitalisation.identifiers]
+extended_capitalisation_policy = lower
+
+[sqlfluff:rules:capitalisation.functions]
+extended_capitalisation_policy = lower
+
+[sqlfluff:rules:capitalisation.literals]
+capitalisation_policy = lower
+
+[sqlfluff:rules:capitalisation.types]
+extended_capitalisation_policy = lower
+
+[sqlfluff:rules:aliasing.table]
+aliasing = explicit
+
+[sqlfluff:rules:aliasing.column]
+aliasing = explicit

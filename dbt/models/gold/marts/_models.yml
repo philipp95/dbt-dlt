@@ -1,0 +1,684 @@
+version: 2
+
+models:
+  - name: dim_location
+    description: Places with history of the coordinates, elevation, time zone and population (SCD type 2).
+    config:
+      contract:
+        enforced: true
+      meta:
+        owner: analytics-engineering
+        medallion: gold
+        grain: one row per place and version.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [location_id, valid_from]
+    columns:
+      - name: location_key
+        description: >
+          Surrogate key of the place version, a hash of location_id and valid_from; -1 not applicable, -2 unknown.
+        data_type: bigint
+        constraints:
+          - type: not_null
+        data_tests:
+          - unique
+          - not_null
+          - has_special_members
+      - name: location_id
+        description: GeoNames id of the place; -1 on the not applicable member and -2 on the unknown member.
+        data_type: bigint
+        constraints:
+          - type: not_null
+        data_tests:
+          - scd2_single_current_version
+          - scd2_no_overlapping_versions
+      - name: location_name
+        description: Current name of the place.
+        data_type: varchar(200)
+      - name: country_code
+        description: "{{ doc('country_code') }}"
+        data_type: varchar(2)
+      - name: country_name
+        description: "{{ doc('country_name') }}"
+        data_type: varchar(100)
+      - name: region_name
+        description: "{{ doc('region_name') }}"
+        data_type: varchar(200)
+      - name: district_name
+        description: "{{ doc('district_name') }}"
+        data_type: varchar(200)
+      - name: feature_code
+        description: "{{ doc('feature_code') }}"
+        data_type: varchar(10)
+      - name: latitude
+        description: Latitude of the place in decimal degrees, positive north, in this version.
+        data_type: "decimal(9,6)"
+      - name: longitude
+        description: Longitude of the place in decimal degrees, positive east, in this version.
+        data_type: "decimal(9,6)"
+      - name: elevation_m
+        description: Elevation of the place above sea level in this version, in metres.
+        data_type: "decimal(7,1)"
+      - name: timezone_name
+        description: IANA time zone name of the place in this version, for example Europe/Brussels.
+        data_type: varchar(64)
+      - name: population
+        description: Number of inhabitants of the place in this version.
+        data_type: bigint
+      - name: is_active
+        description: True when the place is still configured; always the current value.
+        data_type: boolean
+      - name: valid_from
+        description: >
+          Start of validity of this version, inclusive, in UTC; the first version starts at a fixed early date.
+        data_type: timestamp
+        data_tests:
+          - not_null
+      - name: valid_to
+        description: End of validity of this version, exclusive, in UTC; null for the current version.
+        data_type: timestamp
+      - name: is_current
+        description: True for the version that is valid now.
+        data_type: boolean
+      - name: dbt_invocation_id
+        description: "{{ doc('dbt_invocation_id_dim') }}"
+        data_type: varchar(36)
+
+  - name: dim_date
+    description: Calendar dates from the configured start date to the end of next year.
+    config:
+      contract:
+        enforced: true
+      meta:
+        owner: analytics-engineering
+        medallion: gold
+        grain: one row per calendar date.
+    columns:
+      - name: date_key
+        description: Date as the integer YYYYMMDD; -1 not applicable, -2 unknown.
+        data_type: integer
+        constraints:
+          - type: not_null
+        data_tests:
+          - unique
+          - not_null
+          - has_special_members
+      - name: calendar_date
+        description: The calendar date; null on the special members.
+        data_type: date
+      - name: year_number
+        description: Calendar year.
+        data_type: integer
+      - name: quarter_number
+        description: Calendar quarter, 1 to 4.
+        data_type: integer
+      - name: month_number
+        description: Month of the year, 1 to 12.
+        data_type: integer
+      - name: month_name
+        description: English name of the month.
+        data_type: varchar(20)
+      - name: year_month_number
+        description: Year and month as the integer YYYYMM.
+        data_type: integer
+      - name: day_of_month
+        description: Day of the month, 1 to 31.
+        data_type: integer
+      - name: day_of_week
+        description: ISO day of the week, 1 (Monday) to 7 (Sunday).
+        data_type: integer
+      - name: day_name
+        description: English name of the day of the week.
+        data_type: varchar(20)
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday, Not applicable, Unknown]
+      - name: is_weekend
+        description: True for Saturday and Sunday.
+        data_type: boolean
+
+  - name: dim_time
+    description: Hours of the day, used for the UTC hour of the hourly facts.
+    config:
+      contract:
+        enforced: true
+      meta:
+        owner: analytics-engineering
+        medallion: gold
+        grain: one row per hour of the day.
+    columns:
+      - name: time_key
+        description: Hour of the day, 0 to 23, in UTC for the hourly facts; -1 not applicable, -2 unknown.
+        data_type: integer
+        constraints:
+          - type: not_null
+        data_tests:
+          - unique
+          - not_null
+          - has_special_members
+      - name: hour_of_day
+        description: Hour of the day, 0 to 23; null on the special members.
+        data_type: integer
+      - name: hour_label
+        description: Hour as text HH:00, for example 07:00.
+        data_type: varchar(20)
+      - name: day_part
+        description: 'Part of the day: Night (0 to 5), Morning (6 to 11), Afternoon (12 to 17) or Evening (18 to 23).'
+        data_type: varchar(20)
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [Night, Morning, Afternoon, Evening, Not applicable, Unknown]
+
+  - name: dim_weather_code
+    description: WMO weather interpretation codes with description, group and precipitation flag.
+    config:
+      contract:
+        enforced: true
+      meta:
+        owner: analytics-engineering
+        medallion: gold
+        grain: one row per WMO weather code.
+    columns:
+      - name: weather_code_key
+        description: Surrogate key of the weather code, a hash of weather_code; -1 not applicable, -2 unknown.
+        data_type: bigint
+        constraints:
+          - type: not_null
+        data_tests:
+          - unique
+          - not_null
+          - has_special_members
+      - name: weather_code
+        description: WMO weather interpretation code; -1 on the not applicable member and -2 on the unknown member.
+        data_type: integer
+      - name: weather_description
+        description: Plain-English description of the WMO weather code.
+        data_type: varchar(100)
+      - name: weather_group
+        description: Broad group the WMO weather code belongs to, for example Rain or Snow.
+        data_type: varchar(50)
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [Clear, Cloudy, Fog, Drizzle, Rain, Snow, Showers, Thunderstorm, Not applicable, Unknown]
+      - name: is_precipitation
+        description: "{{ doc('is_precipitation') }}"
+        data_type: boolean
+      - name: dbt_invocation_id
+        description: "{{ doc('dbt_invocation_id_dim') }}"
+        data_type: varchar(36)
+
+  - name: fact_weather_daily
+    description: Observed daily weather per place and local day, with derived measures and flags.
+    config:
+      contract:
+        enforced: true
+      meta:
+        owner: analytics-engineering
+        medallion: gold
+        grain: one row per place and local calendar day.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [location_id, date_key]
+      - dbt_utils.equal_rowcount:
+          arguments:
+            compare_model: ref('ads_weather_daily')
+    columns:
+      - name: weather_daily_key
+        description: Surrogate key of the row, a hash of location_id and the local calendar day.
+        data_type: bigint
+        constraints:
+          - type: not_null
+        data_tests:
+          - unique
+          - not_null
+      - name: location_key
+        description: Key of the dim_location version valid on the observed day; -2 when no version matches.
+        data_type: bigint
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_location')
+                field: location_key
+      - name: date_key
+        description: Key of the local calendar day of the observation in dim_date (YYYYMMDD).
+        data_type: integer
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: weather_code_key
+        description: Key of the weather code in dim_weather_code; -1 without a code, -2 for an unlisted code.
+        data_type: bigint
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_weather_code')
+                field: weather_code_key
+      - name: location_id
+        description: "{{ doc('location_id') }}"
+        data_type: bigint
+        constraints:
+          - type: not_null
+      - name: weather_code
+        description: "{{ doc('weather_code') }}"
+        data_type: integer
+      - name: temperature_max_c
+        description: "{{ doc('temperature_max_c') }}"
+        data_type: "decimal(18,4)"
+      - name: temperature_min_c
+        description: "{{ doc('temperature_min_c') }}"
+        data_type: "decimal(18,4)"
+      - name: temperature_mean_c
+        description: "{{ doc('temperature_mean_c') }}"
+        data_type: "decimal(18,4)"
+      - name: temperature_range_c
+        description: "{{ doc('temperature_range_c') }}"
+        data_type: "decimal(18,4)"
+      - name: apparent_temperature_max_c
+        description: "{{ doc('apparent_temperature_max_c') }}"
+        data_type: "decimal(18,4)"
+      - name: apparent_temperature_min_c
+        description: "{{ doc('apparent_temperature_min_c') }}"
+        data_type: "decimal(18,4)"
+      - name: heating_degree_days
+        description: "{{ doc('heating_degree_days') }}"
+        data_type: "decimal(18,4)"
+      - name: sunrise_local_at
+        description: "{{ doc('sunrise_local_at') }}"
+        data_type: timestamp
+      - name: sunset_local_at
+        description: "{{ doc('sunset_local_at') }}"
+        data_type: timestamp
+      - name: daylight_duration_s
+        description: "{{ doc('daylight_duration_s') }}"
+        data_type: "decimal(18,4)"
+      - name: sunshine_duration_s
+        description: "{{ doc('sunshine_duration_s') }}"
+        data_type: "decimal(18,4)"
+      - name: precipitation_mm
+        description: "{{ doc('precipitation_mm_day') }}"
+        data_type: "decimal(18,4)"
+      - name: rain_mm
+        description: "{{ doc('rain_mm') }}"
+        data_type: "decimal(18,4)"
+      - name: snowfall_cm
+        description: "{{ doc('snowfall_cm') }}"
+        data_type: "decimal(18,4)"
+      - name: precipitation_hours
+        description: "{{ doc('precipitation_hours') }}"
+        data_type: "decimal(18,4)"
+      - name: wind_speed_max_kmh
+        description: "{{ doc('wind_speed_max_kmh') }}"
+        data_type: "decimal(18,4)"
+      - name: wind_gusts_max_kmh
+        description: "{{ doc('wind_gusts_max_kmh') }}"
+        data_type: "decimal(18,4)"
+      - name: wind_direction_dominant_deg
+        description: "{{ doc('wind_direction_dominant_deg') }}"
+        data_type: integer
+      - name: is_wet_day
+        description: "{{ doc('is_wet_day') }}"
+        data_type: boolean
+      - name: is_frost_day
+        description: "{{ doc('is_frost_day') }}"
+        data_type: boolean
+      - name: dbt_invocation_id
+        description: "{{ doc('dbt_invocation_id') }}"
+        data_type: varchar(36)
+
+  - name: fact_weather_hourly
+    description: Observed weather per place and UTC hour.
+    config:
+      contract:
+        enforced: true
+      meta:
+        owner: analytics-engineering
+        medallion: gold
+        grain: one row per place and UTC hour.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [location_id, observed_at]
+      - dbt_utils.equal_rowcount:
+          arguments:
+            compare_model: ref('ads_weather_hourly')
+    columns:
+      - name: weather_hourly_key
+        description: Surrogate key of the row, a hash of location_id and observed_at.
+        data_type: bigint
+        constraints:
+          - type: not_null
+        data_tests:
+          - unique
+          - not_null
+      - name: location_key
+        description: Key of the dim_location version valid at observed_at; -2 when no version matches.
+        data_type: bigint
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_location')
+                field: location_key
+      - name: date_key
+        description: Key of the UTC calendar date of observed_at in dim_date (YYYYMMDD).
+        data_type: integer
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: time_key
+        description: Key of the UTC hour of observed_at in dim_time (0 to 23).
+        data_type: integer
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_time')
+                field: time_key
+      - name: weather_code_key
+        description: Key of the weather code in dim_weather_code; -1 without a code, -2 for an unlisted code.
+        data_type: bigint
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_weather_code')
+                field: weather_code_key
+      - name: location_id
+        description: "{{ doc('location_id') }}"
+        data_type: bigint
+        constraints:
+          - type: not_null
+      - name: weather_code
+        description: "{{ doc('weather_code') }}"
+        data_type: integer
+      - name: observed_at
+        description: "{{ doc('observed_at') }}"
+        data_type: timestamp
+      - name: temperature_c
+        description: "{{ doc('temperature_c') }}"
+        data_type: "decimal(18,4)"
+      - name: apparent_temperature_c
+        description: "{{ doc('apparent_temperature_c') }}"
+        data_type: "decimal(18,4)"
+      - name: relative_humidity_pct
+        description: "{{ doc('relative_humidity_pct') }}"
+        data_type: integer
+      - name: precipitation_mm
+        description: "{{ doc('precipitation_mm_hour') }}"
+        data_type: "decimal(18,4)"
+      - name: pressure_msl_hpa
+        description: "{{ doc('pressure_msl_hpa') }}"
+        data_type: "decimal(18,4)"
+      - name: cloud_cover_pct
+        description: "{{ doc('cloud_cover_pct') }}"
+        data_type: integer
+      - name: wind_speed_kmh
+        description: "{{ doc('wind_speed_kmh') }}"
+        data_type: "decimal(18,4)"
+      - name: wind_gusts_kmh
+        description: "{{ doc('wind_gusts_kmh') }}"
+        data_type: "decimal(18,4)"
+      - name: wind_direction_deg
+        description: "{{ doc('wind_direction_deg') }}"
+        data_type: integer
+      - name: dbt_invocation_id
+        description: "{{ doc('dbt_invocation_id') }}"
+        data_type: varchar(36)
+
+  - name: fact_air_quality_hourly
+    description: Air quality per place and UTC hour.
+    config:
+      contract:
+        enforced: true
+      meta:
+        owner: analytics-engineering
+        medallion: gold
+        grain: one row per place and UTC hour.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [location_id, observed_at]
+      - dbt_utils.equal_rowcount:
+          arguments:
+            compare_model: ref('ads_air_quality_hourly')
+    columns:
+      - name: air_quality_hourly_key
+        description: Surrogate key of the row, a hash of location_id and observed_at.
+        data_type: bigint
+        constraints:
+          - type: not_null
+        data_tests:
+          - unique
+          - not_null
+      - name: location_key
+        description: Key of the dim_location version valid at observed_at; -2 when no version matches.
+        data_type: bigint
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_location')
+                field: location_key
+      - name: date_key
+        description: Key of the UTC calendar date of observed_at in dim_date (YYYYMMDD).
+        data_type: integer
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: time_key
+        description: Key of the UTC hour of observed_at in dim_time (0 to 23).
+        data_type: integer
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_time')
+                field: time_key
+      - name: location_id
+        description: "{{ doc('location_id') }}"
+        data_type: bigint
+        constraints:
+          - type: not_null
+      - name: observed_at
+        description: "{{ doc('observed_at') }}"
+        data_type: timestamp
+      - name: pm10_ugm3
+        description: "{{ doc('pm10_ugm3') }}"
+        data_type: "decimal(18,4)"
+      - name: pm2_5_ugm3
+        description: "{{ doc('pm2_5_ugm3') }}"
+        data_type: "decimal(18,4)"
+      - name: carbon_monoxide_ugm3
+        description: "{{ doc('carbon_monoxide_ugm3') }}"
+        data_type: "decimal(18,4)"
+      - name: nitrogen_dioxide_ugm3
+        description: "{{ doc('nitrogen_dioxide_ugm3') }}"
+        data_type: "decimal(18,4)"
+      - name: sulphur_dioxide_ugm3
+        description: "{{ doc('sulphur_dioxide_ugm3') }}"
+        data_type: "decimal(18,4)"
+      - name: ozone_ugm3
+        description: "{{ doc('ozone_ugm3') }}"
+        data_type: "decimal(18,4)"
+      - name: european_aqi
+        description: "{{ doc('european_aqi') }}"
+        data_type: integer
+      - name: dbt_invocation_id
+        description: "{{ doc('dbt_invocation_id') }}"
+        data_type: varchar(36)
+
+  - name: fact_weather_forecast_daily
+    description: Daily forecasts compared with the observed weather of their target day (forecast accuracy).
+    config:
+      contract:
+        enforced: true
+      meta:
+        owner: analytics-engineering
+        medallion: gold
+        grain: one row per place, forecast issue day and target day.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [location_id, forecast_date_key, target_date_key]
+      - dbt_utils.equal_rowcount:
+          arguments:
+            compare_model: ref('ads_weather_forecast_daily')
+    columns:
+      - name: weather_forecast_daily_key
+        description: Surrogate key of the row, a hash of location_id, forecast_date and target_date.
+        data_type: bigint
+        constraints:
+          - type: not_null
+        data_tests:
+          - unique
+          - not_null
+      - name: location_key
+        description: Key of the dim_location version valid on the day the forecast was issued; -2 when none matches.
+        data_type: bigint
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_location')
+                field: location_key
+      - name: forecast_date_key
+        description: Key in dim_date of the day the forecast was issued (YYYYMMDD).
+        data_type: integer
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: target_date_key
+        description: Key in dim_date of the day the forecast is for (YYYYMMDD).
+        data_type: integer
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: forecast_weather_code_key
+        description: Key of the forecast weather code in dim_weather_code; -1 without a code, -2 for an unlisted code.
+        data_type: bigint
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_weather_code')
+                field: weather_code_key
+      - name: location_id
+        description: "{{ doc('location_id') }}"
+        data_type: bigint
+        constraints:
+          - type: not_null
+      - name: forecast_weather_code
+        description: "{{ doc('forecast_weather_code') }}"
+        data_type: integer
+      - name: lead_days
+        description: "{{ doc('lead_days') }}"
+        data_type: integer
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 15
+      - name: is_verified
+        description: "{{ doc('is_verified') }}"
+        data_type: boolean
+      - name: forecast_temperature_max_c
+        description: "{{ doc('forecast_temperature_max_c') }}"
+        data_type: "decimal(18,4)"
+      - name: forecast_temperature_min_c
+        description: "{{ doc('forecast_temperature_min_c') }}"
+        data_type: "decimal(18,4)"
+      - name: forecast_precipitation_mm
+        description: "{{ doc('forecast_precipitation_mm') }}"
+        data_type: "decimal(18,4)"
+      - name: forecast_precipitation_probability_pct
+        description: "{{ doc('forecast_precipitation_probability_pct') }}"
+        data_type: integer
+      - name: forecast_wind_speed_max_kmh
+        description: "{{ doc('forecast_wind_speed_max_kmh') }}"
+        data_type: "decimal(18,4)"
+      - name: forecast_wind_gusts_max_kmh
+        description: "{{ doc('forecast_wind_gusts_max_kmh') }}"
+        data_type: "decimal(18,4)"
+      - name: forecast_sunshine_duration_s
+        description: "{{ doc('forecast_sunshine_duration_s') }}"
+        data_type: "decimal(18,4)"
+      - name: forecast_uv_index_max
+        description: "{{ doc('forecast_uv_index_max') }}"
+        data_type: "decimal(18,4)"
+      - name: actual_temperature_max_c
+        description: "{{ doc('actual_temperature_max_c') }}"
+        data_type: "decimal(18,4)"
+      - name: actual_temperature_min_c
+        description: "{{ doc('actual_temperature_min_c') }}"
+        data_type: "decimal(18,4)"
+      - name: actual_precipitation_mm
+        description: "{{ doc('actual_precipitation_mm') }}"
+        data_type: "decimal(18,4)"
+      - name: actual_wind_speed_max_kmh
+        description: "{{ doc('actual_wind_speed_max_kmh') }}"
+        data_type: "decimal(18,4)"
+      - name: temperature_max_error_c
+        description: "{{ doc('temperature_max_error_c') }}"
+        data_type: "decimal(18,4)"
+      - name: temperature_min_error_c
+        description: "{{ doc('temperature_min_error_c') }}"
+        data_type: "decimal(18,4)"
+      - name: precipitation_error_mm
+        description: "{{ doc('precipitation_error_mm') }}"
+        data_type: "decimal(18,4)"
+      - name: wind_speed_max_error_kmh
+        description: "{{ doc('wind_speed_max_error_kmh') }}"
+        data_type: "decimal(18,4)"
+      - name: dbt_invocation_id
+        description: "{{ doc('dbt_invocation_id') }}"
+        data_type: varchar(36)

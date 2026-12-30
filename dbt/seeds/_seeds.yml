@@ -1,0 +1,22 @@
+version: 2
+
+seeds:
+  - name: wmo_weather_codes
+    description: >
+      WMO weather interpretation codes used by Open-Meteo, with a description, a group and a precipitation flag.
+    config:
+      meta:
+        owner: data-platform
+        medallion: bronze
+    columns:
+      - name: weather_code
+        description: WMO weather interpretation code; the key of this seed.
+        data_tests:
+          - unique
+          - not_null
+      - name: weather_description
+        description: "{{ doc('weather_description') }}"
+      - name: weather_group
+        description: "{{ doc('weather_group') }}"
+      - name: is_precipitation
+        description: 1 when the code stands for any kind of precipitation, otherwise 0.

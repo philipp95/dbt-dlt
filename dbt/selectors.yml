@@ -1,0 +1,46 @@
+# Named node selections, so schedules and CI never hard-code a --select string.
+#
+#   dbt-dlt run --selector weather_semantic_model_refresh
+#   dbt-dlt dbt ls --selector gold_star_schema
+
+# There is deliberately no default selector. A default applies to every dbt
+# command, and it makes `dbt source freshness` select nothing: the check then
+# passes without looking at a single source. A plain build already builds
+# everything.
+
+selectors:
+  - name: bronze
+    description: The seeds and staging views.
+    definition:
+      method: tag
+      value: bronze
+
+  - name: silver_and_upstream
+    description: Intermediate and ADS models, the snapshot, and everything they depend on.
+    definition:
+      method: tag
+      value: silver
+      parents: true
+
+  - name: gold_star_schema
+    description: The dimensions and facts, with their full upstream lineage.
+    definition:
+      method: tag
+      value: gold
+      parents: true
+
+  - name: weather_semantic_model_refresh
+    description: >
+      Everything the weather_semantic_model exposure depends on, and nothing else.
+      Schedule this ahead of the refresh of that Power BI model.
+    definition:
+      method: exposure
+      value: weather_semantic_model
+      parents: true
+
+  - name: forecast_accuracy_refresh
+    description: Everything the forecast_accuracy_analysis exposure depends on.
+    definition:
+      method: exposure
+      value: forecast_accuracy_analysis
+      parents: true

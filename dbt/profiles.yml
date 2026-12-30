@@ -1,0 +1,40 @@
+# Connection profiles. This file is committed: it holds no secrets, only
+# environment variable lookups.
+#
+#   duckdb  (default) a local DuckDB file, shared with dlt. Used for development,
+#           CI and the scheduled run. DBT_DLT_DUCKDB_PATH picks the file; the
+#           dbt-dlt command sets it, and the default below works when dbt is run
+#           directly from this folder.
+#   fabric  a Microsoft Fabric Warehouse, service principal authentication.
+#           Needs `uv sync --extra fabric` and the Microsoft ODBC Driver 18.
+#           See docs/FABRIC.md.
+#
+# The target names match DBT_DLT_DESTINATION, so dlt and dbt always point at
+# the same place.
+
+dbt_dlt:
+  target: duckdb
+  outputs:
+    duckdb:
+      type: duckdb
+      path: "{{ env_var('DBT_DLT_DUCKDB_PATH', '../data/warehouse.duckdb') }}"
+      schema: main
+      threads: 4
+      settings:
+        # Snapshot validity timestamps are taken from the session clock. Pin it
+        # to UTC so they do not depend on the machine dbt runs on.
+        TimeZone: UTC
+
+    fabric:
+      type: fabric
+      driver: ODBC Driver 18 for SQL Server
+      host: "{{ env_var('DBT_FABRIC_HOST', '') }}"
+      database: "{{ env_var('DBT_FABRIC_DATABASE', '') }}"
+      schema: dbo
+      authentication: ServicePrincipal
+      tenant_id: "{{ env_var('DBT_SP_TENANT_ID', '') }}"
+      client_id: "{{ env_var('DBT_SP_CLIENT_ID', '') }}"
+      client_secret: "{{ env_var('DBT_SP_CLIENT_SECRET', '') }}"
+      threads: 4
+      # Fail fast when the warehouse is unreachable instead of waiting forever.
+      login_timeout: 30

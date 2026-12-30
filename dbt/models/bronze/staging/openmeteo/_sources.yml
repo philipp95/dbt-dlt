@@ -1,0 +1,236 @@
+version: 2
+
+sources:
+  - name: openmeteo
+    description: >
+      Raw Open-Meteo data, loaded by the dlt source in src/dbt_dlt/sources/openmeteo.
+      Every table is merged on its natural key, so a rerun adds no rows.
+    schema: raw_openmeteo
+    config:
+      meta:
+        owner: data-platform
+        source_system: open-meteo
+        medallion: bronze
+      # Every row of a load carries the time that load started, in UTC.
+      loaded_at_field: extracted_at
+      freshness:
+        warn_after: {count: 36, period: hour}
+        error_after: {count: 72, period: hour}
+    tables:
+      - name: locations
+        description: One row per configured place, with its attributes from the Open-Meteo geocoding API.
+        columns:
+          - name: location_id
+            description: "{{ doc('location_id') }}"
+            data_tests:
+              - not_null
+              - unique
+          - name: name
+            description: Name of the place.
+          - name: country_code
+            description: "{{ doc('country_code') }}"
+          - name: country
+            description: "{{ doc('country_name') }}"
+          - name: admin1
+            description: Name of the first-level administrative region (state or province).
+          - name: admin2
+            description: Name of the second-level administrative area (district or county).
+          - name: latitude
+            description: "{{ doc('latitude') }}"
+          - name: longitude
+            description: "{{ doc('longitude') }}"
+          - name: elevation
+            description: Elevation of the place above sea level, in metres.
+          - name: timezone
+            description: "{{ doc('timezone_name') }}"
+          - name: population
+            description: "{{ doc('population') }}"
+          - name: feature_code
+            description: "{{ doc('feature_code') }}"
+          - name: extracted_at
+            description: "{{ doc('extracted_at') }}"
+            data_tests:
+              - not_null
+          - name: _dlt_load_id
+            description: "{{ doc('dlt_load_id') }}"
+
+      - name: weather_daily
+        description: Observed weather per place and local calendar day, from the Open-Meteo archive API.
+        data_tests:
+          - dbt_utils.unique_combination_of_columns:
+              arguments:
+                combination_of_columns: [location_id, date]
+        columns:
+          - name: location_id
+            description: "{{ doc('location_id') }}"
+            data_tests:
+              - not_null
+          - name: date
+            description: Local calendar day of the place that the row is for.
+            data_tests:
+              - not_null
+          - name: weather_code
+            description: WMO weather interpretation code of the day.
+          - name: temperature_2m_max
+            description: Highest air temperature of the day at 2 m height, in degrees Celsius.
+          - name: temperature_2m_min
+            description: Lowest air temperature of the day at 2 m height, in degrees Celsius.
+          - name: temperature_2m_mean
+            description: Mean air temperature of the day at 2 m height, in degrees Celsius.
+          - name: apparent_temperature_max
+            description: Highest apparent (feels-like) temperature of the day, in degrees Celsius.
+          - name: apparent_temperature_min
+            description: Lowest apparent (feels-like) temperature of the day, in degrees Celsius.
+          - name: sunrise
+            description: Time of sunrise on the local wall clock of the place.
+          - name: sunset
+            description: Time of sunset on the local wall clock of the place.
+          - name: daylight_duration
+            description: Time between sunrise and sunset, in seconds.
+          - name: sunshine_duration
+            description: Time with direct sunshine during the day, in seconds.
+          - name: precipitation_sum
+            description: Total precipitation of the day, in millimetres.
+          - name: rain_sum
+            description: Rain of the day, excluding showers and snow, in millimetres.
+          - name: snowfall_sum
+            description: Snowfall of the day, in centimetres.
+          - name: precipitation_hours
+            description: Number of hours of the day with precipitation.
+          - name: wind_speed_10m_max
+            description: Highest wind speed of the day at 10 m height, in kilometres per hour.
+          - name: wind_gusts_10m_max
+            description: Highest wind gust of the day at 10 m height, in kilometres per hour.
+          - name: wind_direction_10m_dominant
+            description: Dominant wind direction of the day at 10 m height, in degrees (0 to 360).
+          - name: extracted_at
+            description: "{{ doc('extracted_at') }}"
+            data_tests:
+              - not_null
+          - name: _dlt_load_id
+            description: "{{ doc('dlt_load_id') }}"
+
+      - name: weather_hourly
+        description: Observed weather per place and UTC hour, from the Open-Meteo archive API.
+        data_tests:
+          - dbt_utils.unique_combination_of_columns:
+              arguments:
+                combination_of_columns: [location_id, time]
+        columns:
+          - name: location_id
+            description: "{{ doc('location_id') }}"
+            data_tests:
+              - not_null
+          - name: time
+            description: Start of the hour, in UTC, stored without time zone.
+            data_tests:
+              - not_null
+          - name: temperature_2m
+            description: Air temperature at 2 m height, in degrees Celsius.
+          - name: relative_humidity_2m
+            description: Relative humidity at 2 m height, in percent.
+          - name: apparent_temperature
+            description: Apparent (feels-like) temperature, in degrees Celsius.
+          - name: precipitation
+            description: Total precipitation of the hour, in millimetres.
+          - name: weather_code
+            description: WMO weather interpretation code of the hour.
+          - name: pressure_msl
+            description: Air pressure reduced to mean sea level, in hectopascals.
+          - name: cloud_cover
+            description: Share of the sky covered by clouds, in percent.
+          - name: wind_speed_10m
+            description: Wind speed at 10 m height, in kilometres per hour.
+          - name: wind_direction_10m
+            description: Wind direction at 10 m height, in degrees (0 to 360).
+          - name: wind_gusts_10m
+            description: Wind gust at 10 m height, in kilometres per hour.
+          - name: extracted_at
+            description: "{{ doc('extracted_at') }}"
+            data_tests:
+              - not_null
+          - name: _dlt_load_id
+            description: "{{ doc('dlt_load_id') }}"
+
+      - name: weather_forecast_daily
+        description: >
+          One forecast snapshot per place and day: the forecast issued on forecast_date for each of the coming days.
+        data_tests:
+          - dbt_utils.unique_combination_of_columns:
+              arguments:
+                combination_of_columns: [location_id, forecast_date, date]
+        columns:
+          - name: location_id
+            description: "{{ doc('location_id') }}"
+            data_tests:
+              - not_null
+          - name: forecast_date
+            description: "{{ doc('forecast_date') }}"
+            data_tests:
+              - not_null
+          - name: date
+            description: Local calendar day the forecast is for.
+            data_tests:
+              - not_null
+          - name: weather_code
+            description: Forecast WMO weather interpretation code for the day.
+          - name: temperature_2m_max
+            description: Forecast highest air temperature of the day at 2 m height, in degrees Celsius.
+          - name: temperature_2m_min
+            description: Forecast lowest air temperature of the day at 2 m height, in degrees Celsius.
+          - name: precipitation_sum
+            description: Forecast total precipitation of the day, in millimetres.
+          - name: precipitation_probability_max
+            description: Forecast highest probability of precipitation on the day, in percent.
+          - name: wind_speed_10m_max
+            description: Forecast highest wind speed of the day at 10 m height, in kilometres per hour.
+          - name: wind_gusts_10m_max
+            description: Forecast highest wind gust of the day at 10 m height, in kilometres per hour.
+          - name: wind_direction_10m_dominant
+            description: Forecast dominant wind direction of the day, in degrees (0 to 360).
+          - name: sunshine_duration
+            description: Forecast time with direct sunshine during the day, in seconds.
+          - name: uv_index_max
+            description: Forecast highest UV index of the day.
+          - name: extracted_at
+            description: "{{ doc('extracted_at') }}"
+            data_tests:
+              - not_null
+          - name: _dlt_load_id
+            description: "{{ doc('dlt_load_id') }}"
+
+      - name: air_quality_hourly
+        description: Air quality per place and UTC hour, from the Open-Meteo air quality API.
+        data_tests:
+          - dbt_utils.unique_combination_of_columns:
+              arguments:
+                combination_of_columns: [location_id, time]
+        columns:
+          - name: location_id
+            description: "{{ doc('location_id') }}"
+            data_tests:
+              - not_null
+          - name: time
+            description: Start of the hour, in UTC, stored without time zone.
+            data_tests:
+              - not_null
+          - name: pm10
+            description: Particulate matter of 10 micrometres or smaller, in micrograms per cubic metre.
+          - name: pm2_5
+            description: Particulate matter of 2.5 micrometres or smaller, in micrograms per cubic metre.
+          - name: carbon_monoxide
+            description: Carbon monoxide concentration, in micrograms per cubic metre.
+          - name: nitrogen_dioxide
+            description: Nitrogen dioxide concentration, in micrograms per cubic metre.
+          - name: sulphur_dioxide
+            description: Sulphur dioxide concentration, in micrograms per cubic metre.
+          - name: ozone
+            description: Ozone concentration, in micrograms per cubic metre.
+          - name: european_aqi
+            description: "{{ doc('european_aqi') }}"
+          - name: extracted_at
+            description: "{{ doc('extracted_at') }}"
+            data_tests:
+              - not_null
+          - name: _dlt_load_id
+            description: "{{ doc('dlt_load_id') }}"

@@ -1,0 +1,73 @@
+name: dbt_dlt
+version: '0.1.0'
+config-version: 2
+
+flags:
+  # No usage statistics leave the machine.
+  send_anonymous_usage_stats: false
+
+profile: dbt_dlt
+
+model-paths: ['models']
+analysis-paths: ['analysis']
+test-paths: ['tests']
+seed-paths: ['seeds']
+macro-paths: ['macros']
+snapshot-paths: ['snapshots']
+
+target-path: 'target'
+clean-targets:
+  - 'target'
+  - 'dbt_packages'
+
+# Keep in step with the dbt-core range in pyproject.toml.
+require-dbt-version: ['>=1.12.0', '<2.0.0']
+
+vars:
+  # dim_date runs from this day to 31 December of (current year + years ahead).
+  dim_date_start: '2020-01-01'
+  dim_date_years_ahead: 1
+  # Extra days an incremental model reprocesses behind the newest extraction it
+  # holds. 0 processes only what is new; see macros/incremental.sql.
+  incremental_lookback_days: 0
+  # Business thresholds, defined once.
+  heating_degree_base_c: 18.0
+  wet_day_threshold_mm: 1.0
+
+models:
+  dbt_dlt:
+    bronze:
+      +materialized: view
+      +tags: ['bronze']
+      staging:
+        openmeteo:
+          +schema: bronze_openmeteo
+          +tags: ['weather'] # domain tag, additive with the layer tag above
+        reference:
+          +schema: bronze_reference
+          +tags: ['reference']
+    silver:
+      +schema: silver
+      +tags: ['silver']
+      intermediate:
+        +materialized: view
+        +tags: ['intermediate']
+      ads:
+        +materialized: incremental
+        +incremental_strategy: merge
+        +on_schema_change: append_new_columns
+        +tags: ['ads']
+    gold:
+      +schema: gold
+      +materialized: table
+      +tags: ['gold']
+
+seeds:
+  dbt_dlt:
+    +schema: raw_reference
+    +tags: ['reference']
+
+snapshots:
+  dbt_dlt:
+    +schema: silver
+    +tags: ['silver', 'ads']

@@ -1,0 +1,38 @@
+version: 2
+
+exposures:
+  - name: weather_semantic_model
+    label: Weather semantic model
+    type: dashboard
+    maturity: medium
+    url: https://app.powerbi.com/
+    description: >
+      Example of a downstream consumer: a Power BI semantic model and dashboard on the weather and air quality star
+      schema.
+    depends_on:
+      - ref('dim_location')
+      - ref('dim_date')
+      - ref('dim_time')
+      - ref('dim_weather_code')
+      - ref('fact_weather_daily')
+      - ref('fact_weather_hourly')
+      - ref('fact_air_quality_hourly')
+    owner:
+      name: Analytics Engineering
+      email: data-platform@plainsight.pro
+
+  - name: forecast_accuracy_analysis
+    label: Forecast accuracy analysis
+    type: analysis
+    maturity: low
+    url: https://app.powerbi.com/
+    description: >
+      Example of a downstream consumer: an ad hoc analysis of how far the weather forecasts are off, by lead time.
+    depends_on:
+      - ref('fact_weather_forecast_daily')
+      - ref('dim_location')
+      - ref('dim_date')
+      - ref('dim_weather_code')
+    owner:
+      name: Analytics Engineering
+      email: data-platform@plainsight.pro

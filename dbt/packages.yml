@@ -1,0 +1,4 @@
+# Pinned exactly: a package upgrade is a reviewed change, never a side effect.
+packages:
+  - package: dbt-labs/dbt_utils
+    version: 1.4.2

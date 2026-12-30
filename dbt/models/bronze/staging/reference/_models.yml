@@ -1,0 +1,25 @@
+version: 2
+
+models:
+  - name: stg_reference__wmo_weather_codes
+    description: WMO weather interpretation codes with a description, a group and a precipitation flag.
+    config:
+      meta:
+        owner: data-platform
+        medallion: bronze
+    columns:
+      - name: weather_code
+        description: WMO weather interpretation code; the key of this table.
+        data_tests:
+          - unique
+          - not_null
+      - name: weather_description
+        description: "{{ doc('weather_description') }}"
+      - name: weather_group
+        description: "{{ doc('weather_group') }}"
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [Clear, Cloudy, Fog, Drizzle, Rain, Snow, Showers, Thunderstorm]
+      - name: is_precipitation
+        description: "{{ doc('is_precipitation') }}"

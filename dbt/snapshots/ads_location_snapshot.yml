@@ -1,0 +1,36 @@
+version: 2
+
+snapshots:
+  - name: ads_location_snapshot
+    description: >
+      Version history of the places in ads_location. A new version starts when
+      one of the tracked attributes changes: coordinates, elevation, time zone
+      or population. Those decide which weather grid cell a place maps to and
+      how its figures are normalised, so facts must keep the version that was
+      valid when they were observed. Names and administrative attributes are
+      not tracked here; gold always shows their current value.
+    relation: ref('ads_location')
+    config:
+      unique_key: location_id
+      # The geocoding API has no change timestamp, so versions are detected by
+      # comparing the tracked columns.
+      strategy: check
+      check_cols:
+        - latitude
+        - longitude
+        - elevation_m
+        - timezone_name
+        - population
+      meta:
+        owner: data-platform
+        medallion: silver
+        grain: one row per place and version
+    columns:
+      - name: location_id
+        description: GeoNames id of the place.
+        data_tests: [not_null]
+      - name: dbt_valid_from
+        description: Start of this version (inclusive), set by dbt when the change was detected.
+        data_tests: [not_null]
+      - name: dbt_valid_to
+        description: End of this version (exclusive). NULL for the current version.
