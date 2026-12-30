@@ -1,0 +1,13 @@
+[Unit]
+Description=Run dbt-dlt every day
+
+[Timer]
+# Daily at 05:30 UTC: yesterday is complete everywhere in Europe by then.
+OnCalendar=*-*-* 05:30:00 UTC
+# If the machine was off at 05:30, run once it is back.
+Persistent=true
+# Spread the start a little to be gentle on the public API.
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target

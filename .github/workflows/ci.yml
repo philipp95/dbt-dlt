@@ -1,0 +1,87 @@
+name: ci
+
+# Two jobs:
+#   checks    linters, conventions, the Fabric SQL check and the Python tests.
+#             Fully offline: the tests stub the Open-Meteo API.
+#   live-run  the real thing on a small window: dlt loads from the Open-Meteo
+#             API into a fresh DuckDB file, dbt builds and tests every model,
+#             then a second run proves the incremental path.
+
+# Every push runs CI once. Pull requests from forks have no push in this
+# repository, so they run through the pull_request event instead (see the `if`
+# on each job).
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Fail when uv.lock is out of step with pyproject.toml instead of re-resolving.
+  UV_LOCKED: "1"
+
+jobs:
+  checks:
+    name: lint, conventions, tests
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - name: Install (with the Fabric extra, for the static SQL check)
+        run: make install-fabric
+      - name: Lint Python, lint SQL, check conventions
+        run: make lint
+      - name: Compile for Fabric and parse as T-SQL
+        run: make check-fabric
+      - name: Python tests
+        run: make test
+
+  live-run:
+    name: live run against Open-Meteo
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DBT_DLT_ENV: ci
+      # Two places and thirty days keep the run short and light on the public API.
+      SOURCES__OPENMETEO__LOCATION_IDS: "[2800866, 2759794]"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - name: Install
+        run: make install
+      - name: Load the last thirty days only
+        run: echo "SOURCES__OPENMETEO__START_DATE=$(date -u -d '30 days ago' +%F)" >> "$GITHUB_ENV"
+      - name: First run (full load, build, test)
+        run: uv run dbt-dlt run
+      - name: Second run (incremental)
+        run: uv run dbt-dlt run
+      - name: Run history
+        run: uv run dbt-dlt status
+      - name: Generate the dbt documentation
+        run: make docs
+      - name: Upload dbt artifacts
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dbt-artifacts
+          path: |
+            dbt/target/manifest.json
+            dbt/target/run_results.json
+            dbt/target/sources.json
+            dbt/target/catalog.json
+            dbt/target/index.html
+          if-no-files-found: warn
+          retention-days: 14

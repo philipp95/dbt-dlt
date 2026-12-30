@@ -1,0 +1,16 @@
+[Unit]
+Description=dbt-dlt scheduled run (ingest, build, test)
+Documentation=https://github.com/philipp95/dbt-dlt/blob/main/docs/OPERATIONS.md
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+# Paths are filled in by deploy/systemd/install.sh.
+WorkingDirectory=@APP_DIR@
+EnvironmentFile=@ENV_FILE@
+ExecStart=@APP_DIR@/.venv/bin/dbt-dlt run
+# A run takes seconds to a few minutes; stop one that hangs.
+TimeoutStartSec=30min
+# Keep a failed run from being retried in a tight loop; the next timer tick retries.
+Restart=no
