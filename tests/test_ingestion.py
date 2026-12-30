@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import UTC, datetime, time, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -126,6 +127,36 @@ def test_a_day_without_data_is_loaded_once_the_source_has_it(settings, fake_api,
     fake_api.missing_days = set()
     execute(settings, INGEST, registry=registry())
     assert query(newest)[0][0] == yesterday
+
+
+def test_a_day_is_loaded_once_it_is_over_on_the_clock_of_its_table(
+    settings, fake_api, registry, query
+):
+    # Daily rows are calendar days of the place; hourly rows follow UTC. Half an hour
+    # before and half an hour after midnight in Brussels fall on the same UTC day.
+    today = fake_api.now.date()
+    brussels = ZoneInfo("Europe/Brussels")
+    fake_api.now = datetime.combine(today, time(23, 30), brussels).astimezone(UTC)
+    newest_daily = "select max(date) from raw_openmeteo.weather_daily"
+    newest_hourly = "select max(cast(time as date)) from raw_openmeteo.weather_hourly"
+
+    execute(settings, INGEST, registry=registry())
+    assert query(newest_daily)[0][0] == today - timedelta(days=1)
+    newest_utc_day = query(newest_hourly)[0][0]
+    fake_api.calls.clear()
+
+    fake_api.now += timedelta(hours=1)
+    execute(settings, INGEST, registry=registry())
+
+    # The place's day has ended, so it is loaded. The UTC day has not, so nothing new there.
+    assert query(newest_daily)[0][0] == today
+    assert query(newest_hourly)[0][0] == newest_utc_day
+    assert {call["end_date"] for call in fake_api.calls_to("archive-api", "daily")} == {
+        today.isoformat()
+    }
+    assert {call["end_date"] for call in fake_api.calls_to("archive-api", "hourly")} == {
+        newest_utc_day.isoformat()
+    }
 
 
 def test_one_forecast_snapshot_per_day(settings, fake_api, registry, query):

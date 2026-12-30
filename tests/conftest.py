@@ -184,8 +184,15 @@ class FakeOpenMeteo:
 
 @pytest.fixture
 def now() -> datetime:
-    """The real current time. Tests that need another clock shift it explicitly."""
-    return datetime.now(UTC)
+    """Noon UTC of the current day: the clock every test starts from.
+
+    The date is the real one, because dbt compares the data with the warehouse
+    clock (source freshness, the validity of snapshot versions). The time of day
+    is fixed, so a test that moves the clock forward by minutes or an hour never
+    crosses midnight by accident, in UTC or on the clock of the test places. A
+    test about midnight sets the time itself.
+    """
+    return datetime.now(UTC).replace(hour=12, minute=0, second=0, microsecond=0)
 
 
 @pytest.fixture
