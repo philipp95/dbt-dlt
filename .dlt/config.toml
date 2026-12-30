@@ -1,0 +1,36 @@
+# dlt configuration. Non-secret settings only: this file is committed.
+# Secrets go in .dlt/secrets.toml or environment variables (both git-ignored / external).
+#
+# Every key can be overridden with an environment variable, for example
+#   SOURCES__OPENMETEO__START_DATE=2026-12-01
+#   SOURCES__OPENMETEO__LOCATION_IDS='[2800866, 2759794]'
+
+[runtime]
+# No usage statistics leave the machine.
+dlthub_telemetry = false
+log_level = "WARNING"
+
+[sources.openmeteo]
+# GeoNames ids of the places to load. Find one with:  dbt-dlt geocode "Ghent" --country BE
+location_ids = [
+    2800866, # Brussels, BE
+    2803138, # Antwerp, BE
+    2797656, # Ghent, BE
+    2792413, # Liege, BE
+    2759794, # Amsterdam, NL
+    2747891, # Rotterdam, NL
+    2745912, # Utrecht, NL
+    2756253, # Eindhoven, NL
+]
+# First day of history to load on the initial run.
+start_date = "2025-01-01"
+# Days re-read behind the newest loaded day on every run. Open-Meteo revises recent
+# days when reanalysis data replaces the preliminary values, so they are merged again.
+lookback_days = 7
+# Days ahead stored in each daily forecast snapshot (1 to 16).
+forecast_days = 7
+# Upper bound on the date range of one API request.
+max_days_per_request = 366
+# Pacing. The free tier allows 600 calls a minute; a request for more than 10
+# variables or more than two weeks counts as several calls.
+calls_per_minute = 400

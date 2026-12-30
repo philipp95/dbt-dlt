@@ -1,0 +1,57 @@
+[project]
+name = "dbt-dlt"
+version = "0.1.0"
+description = "A data integration framework combining dlt (ingestion) and dbt (transformation)."
+readme = "README.md"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "dlt[duckdb]>=1.34,<1.35",
+    "dbt-core>=1.12,<1.13",
+    "dbt-duckdb>=1.12,<1.13",
+    "click>=8.1",
+    "python-dotenv>=1.0",
+]
+
+[project.optional-dependencies]
+# Second target: Microsoft Fabric Warehouse. Needs the Microsoft ODBC Driver 18
+# for SQL Server on the machine. See docs/FABRIC.md.
+fabric = [
+    "dlt[fabric]>=1.34,<1.35",
+    "dbt-fabric>=1.12,<1.13",
+]
+
+[project.scripts]
+dbt-dlt = "dbt_dlt.cli:cli"
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "ruff>=0.8",
+    "sqlfluff>=4.6,<4.7",
+    "sqlfluff-templater-dbt>=4.6,<4.7",
+    "dbt-bouncer>=4.14,<5",
+    "pre-commit>=4",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/dbt_dlt"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "C4", "PT", "RUF"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["dbt_dlt", "tests"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra"
