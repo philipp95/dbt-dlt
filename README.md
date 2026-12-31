@@ -138,9 +138,11 @@ docs                        architecture, operations, extending, Fabric
 - [Adding a source](docs/ADDING_A_SOURCE.md): what a new source has to provide.
 - [Fabric Warehouse](docs/FABRIC.md): the second target, and what has and has not been verified.
 
-## Data
+## Licence
 
-The reference pipeline reads the Open-Meteo APIs, which are free for non-commercial use and
-licensed under [CC BY 4.0](https://open-meteo.com/en/licence). If you publish anything built
-on that data, credit Open-Meteo. For commercial work, use a source of your own or an
-Open-Meteo API plan.
+The code in this repository is licensed under the [Apache License 2.0](LICENSE).
+
+The licence covers the code, not the data it loads. The reference pipeline reads the
+Open-Meteo APIs, which are free for non-commercial use and licensed under
+[CC BY 4.0](https://open-meteo.com/en/licence). If you publish anything built on that data,
+credit Open-Meteo. For commercial work, use a source of your own or an Open-Meteo API plan.
